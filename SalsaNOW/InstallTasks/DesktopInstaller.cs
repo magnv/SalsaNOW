@@ -142,6 +142,7 @@ namespace SalsaNOW
                         SalsaLogger.Info("Starting desktop app: " + exePath);
                         DesktopDiagnostics.LogEnvironment(exePath, appDir);
                         FinalBackgroundTasks.EnableClassicContextMenu();
+                        DesktopShellTakeover.FreeDesktop(false);
                         StartDesktopProcess(exePath, appDir);
                         _ = EnsureDesktopAvailableAsync(exePath, appDir);
                     }
@@ -185,6 +186,7 @@ namespace SalsaNOW
                         if (!announced)
                         {
                             SalsaLogger.Info("Desktop is available.");
+                            DesktopShellTakeover.DesktopIsAvailable();
                             announced = true;
                         }
 
@@ -193,6 +195,7 @@ namespace SalsaNOW
 
                     announced = false;
                     DesktopDiagnostics.LogDesktopNotAvailable();
+                    DesktopShellTakeover.FreeDesktop(true);
                     SalsaLogger.Warn("Desktop is not available. Starting " + exePath);
                     StartDesktopProcess(exePath, workingDirectory);
                 }
@@ -228,15 +231,30 @@ namespace SalsaNOW
             return IsExplorerWindow("Progman", explorerIds) && IsExplorerWindow("Shell_TrayWnd", explorerIds);
         }
 
+        // GFN's shell can own a Progman window of its own, so every window of the class is checked, not just the first.
         private static bool IsExplorerWindow(string className, HashSet<uint> explorerIds)
         {
-            IntPtr window = NativeMethods.FindWindow(className, null);
-            if (window == IntPtr.Zero || !IsWindowVisible(window))
-                return false;
+            foreach (IntPtr window in FindTopLevelWindows(className))
+            {
+                if (!IsWindowVisible(window))
+                    continue;
 
-            uint processId;
-            NativeMethods.GetWindowThreadProcessId(window, out processId);
-            return explorerIds.Contains(processId);
+                uint processId;
+                NativeMethods.GetWindowThreadProcessId(window, out processId);
+                if (explorerIds.Contains(processId))
+                    return true;
+            }
+
+            return false;
+        }
+
+        internal static List<IntPtr> FindTopLevelWindows(string className)
+        {
+            var windows = new List<IntPtr>();
+            IntPtr window = IntPtr.Zero;
+            while ((window = FindWindowEx(IntPtr.Zero, window, className, null)) != IntPtr.Zero)
+                windows.Add(window);
+            return windows;
         }
 
         [DllImport("user32.dll")]

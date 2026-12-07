@@ -271,6 +271,18 @@ namespace SalsaNOW
                 NativeMethods.GetWindowThreadProcessId(window, out pid);
                 parts.Add(className + " " + (IsWindowVisible(window) ? "visible" : "hidden") + ", owner " + DescribePid((int)pid));
             }
+            IntPtr shell = GetShellWindow();
+            if (shell == IntPtr.Zero)
+            {
+                parts.Add("shell window none");
+            }
+            else
+            {
+                uint shellPid;
+                NativeMethods.GetWindowThreadProcessId(shell, out shellPid);
+                parts.Add("shell window owner " + DescribePid((int)shellPid));
+            }
+
             return string.Join("; ", parts);
         }
 
@@ -499,6 +511,9 @@ namespace SalsaNOW
 
         [DllImport("user32.dll")]
         private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetShellWindow();
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern IntPtr OpenProcess(int access, bool inherit, int pid);
