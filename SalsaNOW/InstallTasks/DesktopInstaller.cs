@@ -140,6 +140,7 @@ namespace SalsaNOW
                         string exePath = Path.Combine(appDir, desktop.exeName);
 
                         SalsaLogger.Info("Starting desktop app: " + exePath);
+                        DesktopDiagnostics.LogEnvironment(exePath, appDir);
                         FinalBackgroundTasks.EnableClassicContextMenu();
                         StartDesktopProcess(exePath, appDir);
                         _ = EnsureDesktopAvailableAsync(exePath, appDir);
@@ -161,12 +162,13 @@ namespace SalsaNOW
 
         private static void StartDesktopProcess(string exePath, string workingDirectory)
         {
-            SteamDetach.StartClean(new ProcessStartInfo
+            Process launcher = SteamDetach.StartClean(new ProcessStartInfo
             {
                 FileName = exePath,
                 WorkingDirectory = workingDirectory,
                 UseShellExecute = false
             });
+            DesktopDiagnostics.WatchStart(launcher, exePath);
         }
 
         private static async Task EnsureDesktopAvailableAsync(string exePath, string workingDirectory)
@@ -190,6 +192,7 @@ namespace SalsaNOW
                     }
 
                     announced = false;
+                    DesktopDiagnostics.LogDesktopNotAvailable();
                     SalsaLogger.Warn("Desktop is not available. Starting " + exePath);
                     StartDesktopProcess(exePath, workingDirectory);
                 }
